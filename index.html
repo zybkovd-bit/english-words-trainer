@@ -93,12 +93,12 @@
   .bar { flex: 1; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
   .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s ease; }
 
-  .card { display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; padding-block: 12px 4px; }
+  .card { container-type: inline-size; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; padding-block: 12px 4px; }
   .label { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0; }
   .ru {
     font-family: var(--font-display); font-weight: 500;
-    font-size: clamp(28px, 8vw, 44px); line-height: 1.15; margin: 0;
-    text-wrap: balance; overflow-wrap: anywhere;
+    font-size: min(clamp(28px, 8vw, 44px), calc(100cqw / (var(--rn, 1) * 0.82))); line-height: 1.15; margin: 0;
+    text-wrap: balance; overflow-wrap: break-word;
   }
   .answer {
     width: 100%; max-width: 420px;
@@ -115,10 +115,16 @@
   @keyframes shake { 20%,60% { transform: translateX(-7px); } 40%,80% { transform: translateX(7px); } }
   @media (prefers-reduced-motion: reduce) { .shake { animation: none; } .bar i { transition: none; } }
 
-  .reveal { min-height: 64px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-  .letters { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+  .reveal { min-height: 64px; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; container-type: inline-size; }
+  /* Each word of the answer is a group that never breaks; long phrases wrap between words,
+     and letters shrink when the longest word would not fit on one line (--n = its length). */
+  .letters {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px;
+    font-size: clamp(8px, calc((100cqw - 4px) / (var(--n, 1) * 1.45)), 20px);
+  }
+  .letters .word { display: flex; flex-wrap: nowrap; gap: .2em; }
   .letters b {
-    font: 700 20px var(--font-mono); min-width: 1.5em; padding: 4px 3px; border-radius: 6px;
+    font: 700 1em var(--font-mono); min-width: 1.2em; padding: .2em .15em; border-radius: .3em;
     background: var(--bg); border: 1px solid var(--line);
   }
   .letters b.ok { color: var(--good); border-color: var(--good); }
@@ -492,6 +498,8 @@
     els.answer.classList.remove("fading"); els.reveal.classList.remove("fading");
     letterPos = -1; letterFails = 0; attemptErrors = false;
     els.ru.textContent = w.ru;
+    // Longest word decides the size, so the heading wraps between words, never inside one.
+    els.ru.style.setProperty("--rn", Math.max.apply(null, w.ru.split(/\s+/).map(function (x) { return x.length; })));
     els.answer.value = "";
     els.answer.className = "answer";
     els.answer.disabled = false;
@@ -506,13 +514,18 @@
   function letterDiff(typed, target) {
     var box = document.createElement("div");
     box.className = "letters";
+    var group = null, longest = 1, len = 0;
     for (var i = 0; i < target.length; i++) {
-      var b = document.createElement("b");
       var ch = target[i];
-      b.textContent = ch === " " ? " " : ch;
+      if (ch === " ") { group = null; len = 0; continue; }
+      if (!group) { group = document.createElement("span"); group.className = "word"; box.appendChild(group); }
+      var b = document.createElement("b");
+      b.textContent = ch;
       if (typed !== null) b.className = typed[i] && typed[i].toLowerCase() === ch.toLowerCase() ? "ok" : "no";
-      box.appendChild(b);
+      group.appendChild(b);
+      longest = Math.max(longest, ++len);
     }
+    box.style.setProperty("--n", longest);
     return box;
   }
 
